@@ -15,7 +15,19 @@ I built Wall Street Rides as a locally runnable multi-application ride, delivery
 
 ## Actual local demo screenshots
 
-The four images are real historical browser captures from the fictional demo. Phone-sized captures are responsive Flutter web views, not evidence of native Android/iOS builds. No real customer records or live navigation are shown.
+The images below are real browser captures from the fictional demo; the original role captures are retained for context. Phone-sized captures are responsive Flutter web views, not evidence of native Android/iOS builds. No real customer records or live navigation are shown.
+
+**Rider V3: refined day and night service launcher**
+
+I refined the rider experience with warm ivory and amber daytime surfaces, deep teal nighttime surfaces, and a more legible schematic map. The three V3 images below are actual 390 × 844 Chrome captures from my local Flutter web demo, running against a clean synthetic FastAPI/SQLite backend. They do not depict a native mobile app or live navigation.
+
+![Rider V3 day home](docs/screenshots/rider-v3-day-home.png)
+
+![Rider V3 night home](docs/screenshots/rider-v3-night-home.png)
+
+**Rider V3: selected Premium after route estimates (synthetic fares; no ride requested)**
+
+![Rider V3 selected Premium](docs/screenshots/rider-v3-premium-selected.png)
 
 **Rider: service launcher (schematic map)**
 
