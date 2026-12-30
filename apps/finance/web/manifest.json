@@ -1,0 +1,11 @@
+{
+  "name": "Wall Street Rides · Financial Operations",
+  "short_name": "Financial Operations",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#000000",
+  "theme_color": "#000000",
+  "description": "Wall Street Rides local portfolio demo.",
+  "orientation": "any",
+  "prefer_related_applications": false
+}

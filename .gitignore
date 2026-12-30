@@ -1,0 +1,24 @@
+# Local-only generated/configuration files
+.env
+.env.*
+*.env
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+*.pem
+*.key
+*.p12
+*.pfx
+*.log
+**/__pycache__/
+**/.pytest_cache/
+**/.venv/
+**/.dart_tool/
+**/build/
+**/node_modules/
+**/.idea/
+**/.flutter-plugins*
+**/*.iml
+**/.runtime/
+backend/data/

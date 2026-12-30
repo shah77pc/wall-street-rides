@@ -1,0 +1,11 @@
+{
+  "name": "Wall Street Rides · Fleet HQ",
+  "short_name": "Fleet HQ",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#000000",
+  "theme_color": "#000000",
+  "description": "Wall Street Rides local portfolio demo.",
+  "orientation": "any",
+  "prefer_related_applications": false
+}

@@ -1,0 +1,23 @@
+name: ride_rider
+description: Wall Street Rides rider app, connected to the local ride platform.
+publish_to: 'none'
+version: 0.1.0+1
+environment:
+  sdk: '>=3.6.0 <4.0.0'
+dependencies:
+  flutter:
+    sdk: flutter
+  http: ^1.2.0
+  cupertino_icons: ^1.0.8
+  ride_maps:
+    path: ../../packages/ride_maps
+  wall_street_design:
+    path: ../../packages/wall_street_design
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+flutter:
+  uses-material-design: true
+
+

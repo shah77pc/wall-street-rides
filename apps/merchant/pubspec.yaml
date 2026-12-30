@@ -1,0 +1,18 @@
+name: ride_merchant
+description: Independent role-locked Wall Street Rides Merchant HQ workspace
+publish_to: none
+version: 1.0.0+1
+environment:
+  sdk: '>=3.8.0 <4.0.0'
+dependencies:
+  flutter:
+    sdk: flutter
+  ride_admin:
+    path: ../admin
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  http: ^1.3.0
+flutter:
+  uses-material-design: true
