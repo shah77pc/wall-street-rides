@@ -30,7 +30,7 @@ class RiderApp extends StatefulWidget {
 
 class _RiderAppState extends State<RiderApp> with WidgetsBindingObserver {
   late final RiderController controller = RiderController(widget.api);
-  bool darkMode=true;
+  bool darkMode=false;
   void toggleTheme()=>setState(()=>darkMode=!darkMode);
 
   @override
@@ -48,8 +48,8 @@ class _RiderAppState extends State<RiderApp> with WidgetsBindingObserver {
   Widget build(BuildContext context) => MaterialApp(
     debugShowCheckedModeBanner: false,
     title: 'Wall Street Rides',
-    theme: rideThemeData(Brightness.light),
-    darkTheme: rideThemeData(Brightness.dark),
+    theme: riderPremiumThemeData(Brightness.light),
+    darkTheme: riderPremiumThemeData(Brightness.dark),
     themeMode: darkMode?ThemeMode.dark:ThemeMode.light,
     home: ListenableBuilder(
       listenable: controller,
@@ -192,7 +192,7 @@ class _RiderShellState extends State<RiderShell> {
     final fullMap=phone&&index==0;
     const labels=['Ride','Send','Trips','Wallet','Account'];
     final children=<Widget>[
-      BookingScreen(controller:c,onOpenService:openService),
+      BookingScreen(controller:c,onOpenService:openService,onToggleTheme:widget.onToggleTheme),
       CustomerDeliveryScreen(controller:c,active:index==1,showFood:true),
       HistoryScreen(controller:c),
       PaymentsScreen(controller:c),
@@ -275,9 +275,10 @@ String statusTitle(String status)=>switch(status){
 Widget contentWidth(Widget child) => Center(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:900),child:child));
 
 class BookingScreen extends StatefulWidget {
-  const BookingScreen({super.key,required this.controller,this.onOpenService});
+  const BookingScreen({super.key,required this.controller,this.onOpenService,this.onToggleTheme});
   final RiderController controller;
   final ValueChanged<String>? onOpenService;
+  final VoidCallback? onToggleTheme;
   @override
   State<BookingScreen> createState()=>_BookingScreenState();
 }
@@ -288,7 +289,7 @@ class _BookingScreenState extends State<BookingScreen>{
   int fareGeneration=0;
   final DraggableScrollableController phoneSheet=DraggableScrollableController();
   final ValueNotifier<double> phoneSheetExtent=ValueNotifier(.20);
-  bool bookingStarted=false,servicesOpen=false;
+  bool bookingStarted=false,servicesOpen=false,quoteRouteExpanded=false;
   String? presentedRideId,presentedRideStatus;
   String? quoteError;
   Map<String,Fare> fares={};
@@ -343,7 +344,7 @@ class _BookingScreenState extends State<BookingScreen>{
   void discardPhonePlan(){
     if(c.current!=null)return;
     setState((){
-      bookingStarted=false;pickup=null;dropoff=null;fares={};routePoints=[];
+      bookingStarted=false;quoteRouteExpanded=false;pickup=null;dropoff=null;fares={};routePoints=[];
       loadingFares=false;quoteError=null;routeEstimated=false;++fareGeneration;
     });
     unawaited(snapPhone(.20));
@@ -366,7 +367,7 @@ class _BookingScreenState extends State<BookingScreen>{
     try{
       final result=await Future.wait(['standard','xl','premium'].map((t)async=>MapEntry(t,await c.api.estimate(from,to,t))));
       if(!current())return;
-      setState(()=>fares=Map.fromEntries(result));
+      setState((){fares=Map.fromEntries(result);quoteRouteExpanded=false;});
       if(phoneSheet.isAttached&&phoneSheet.size<.60)unawaited(snapPhone(.70));
       try{
         final route=await geo.route(point(from),point(to));
@@ -454,16 +455,49 @@ class _BookingScreenState extends State<BookingScreen>{
     Widget header()=>WsRiderSectionHeader(
       eyebrow:'Wall Street / Rider',
       title:'Where to, $firstName?',
-      subtitle:'On-demand mobility. Confirm the route and compare your fare.',
+      subtitle:'Plan your trip, compare fares and follow each step from pickup to arrival.',
       trailing:const WsBadge(label:'RIDER',tone:WsTone.accent),
+    );
+
+    Widget routeStop({required String label,required String detail,required IconData icon,required VoidCallback onTap}) =>
+      Semantics(button:true,label:'$detail: $label',excludeSemantics:true,onTap:onTap,child:Material(
+        type:MaterialType.transparency,
+        child:InkWell(
+          borderRadius:BorderRadius.circular(WsRadius.r300),
+          onTap:onTap,
+          child:ConstrainedBox(constraints:const BoxConstraints(minHeight:64),child:Padding(
+            padding:const EdgeInsets.symmetric(horizontal:WsSpace.s300,vertical:WsSpace.s200),
+            child:Row(children:[
+              Container(width:38,height:38,decoration:BoxDecoration(
+                color:ws.accent.withValues(alpha:.10),borderRadius:BorderRadius.circular(WsRadius.r200)),
+                child:Icon(icon,size:21,color:ws.contentAccent)),
+              const SizedBox(width:WsSpace.s300),
+              Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                Text(detail.toUpperCase(),style:WsType.labelSmall.copyWith(color:ws.contentSecondary,letterSpacing:.8)),
+                const SizedBox(height:3),
+                Text(label,maxLines:2,overflow:TextOverflow.ellipsis,style:WsType.labelMedium.copyWith(color:ws.contentPrimary,fontWeight:FontWeight.w700)),
+              ])),
+              Icon(Icons.chevron_right_rounded,color:ws.contentSecondary),
+            ]),
+          )),
+        ),
+      ));
+
+    Widget routeSurface({required Widget child})=>Container(
+      padding:const EdgeInsets.all(WsSpace.s200),
+      decoration:BoxDecoration(
+        color:ws.backgroundTertiary,
+        borderRadius:BorderRadius.circular(WsRadius.r300),
+        border:Border.all(color:ws.borderOpaque)),
+      child:child,
     );
 
     List<Widget> plannerControls({bool compact=false,bool stickyCta=false})=>[
       if(compact)
         Row(children:[
           Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-            Text('BOOKING',style:WsType.labelSmall.copyWith(color:ws.contentAccent,fontWeight:FontWeight.w700,letterSpacing:1)),
-            Text('Plan your ride',style:WsType.headingSmall.copyWith(color:ws.contentPrimary,fontWeight:FontWeight.w800)),
+            Text(fares.isNotEmpty&&!quoteRouteExpanded?'02 / FARE OPTIONS':'01 / BOOKING',style:WsType.labelSmall.copyWith(color:ws.contentAccent,fontWeight:FontWeight.w700,letterSpacing:1)),
+            Text(fares.isNotEmpty&&!quoteRouteExpanded?'Choose your ride':'Plan your ride',style:WsType.headingSmall.copyWith(color:ws.contentPrimary,fontWeight:FontWeight.w800)),
           ])),
           ValueListenableBuilder<double>(
             valueListenable:phoneSheetExtent,
@@ -478,12 +512,23 @@ class _BookingScreenState extends State<BookingScreen>{
       else const WsRiderSectionHeader(eyebrow:'01 / Route setup',title:'Plan your ride',
         subtitle:'Choose pickup and destination. Get your price from the server.'),
       const SizedBox(height:WsSpace.s300),
-      WsRiderCard(child:Column(children:[
-        WsRiderListTile(onTap:()=>chooseLocation(true),leading:const Icon(Icons.radio_button_checked),
-          title:Text(from?.address??'Pickup location'),subtitle:const Text('Start here'),trailing:const Icon(Icons.chevron_right)),
+      if(compact&&fares.isNotEmpty&&!quoteRouteExpanded)
+        routeSurface(child:Padding(padding:const EdgeInsets.symmetric(horizontal:WsSpace.s200),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          Row(children:[
+            Icon(Icons.alt_route_rounded,color:ws.contentAccent,size:20),
+            const SizedBox(width:WsSpace.s200),
+            Expanded(child:Text('Your route',style:WsType.labelMedium.copyWith(color:ws.contentPrimary,fontWeight:FontWeight.w700))),
+            WsRiderTextButton(onPressed:()=>setState(()=>quoteRouteExpanded=true),child:const Text('Edit route')),
+          ]),
+          Text(from?.address??'',maxLines:1,overflow:TextOverflow.ellipsis,style:WsType.paragraphSmall.copyWith(color:ws.contentSecondary)),
+          const SizedBox(height:4),
+          Text(to?.address??'',maxLines:1,overflow:TextOverflow.ellipsis,style:WsType.labelMedium.copyWith(color:ws.contentPrimary)),
+        ])))
+      else ...[
+      routeSurface(child:Column(children:[
+        routeStop(label:from?.address??'Pickup location',detail:'Pickup',icon:Icons.radio_button_checked,onTap:()=>chooseLocation(true)),
         const WsRiderDivider(height:WsSpace.s100,indent:WsSpace.s600,endIndent:WsSpace.s400),
-        WsRiderListTile(onTap:()=>chooseLocation(false),leading:const Icon(Icons.location_on_outlined),
-          title:Text(to?.address??'Where to?'),subtitle:const Text('Your destination'),trailing:const Icon(Icons.chevron_right)),
+        routeStop(label:to?.address??'Where to?',detail:'Destination',icon:Icons.location_on_outlined,onTap:()=>chooseLocation(false)),
         if(from!=null&&to!=null)Align(alignment:Alignment.centerRight,child:WsRiderTextButton.icon(
           onPressed:loadingFares?null:()async{setState((){pickup=to;dropoff=from;fares={};routePoints=[];});await loadFares();},
           icon:const Icon(Icons.swap_vert),label:const Text('Swap stops'))),
@@ -493,6 +538,9 @@ class _BookingScreenState extends State<BookingScreen>{
           if(from!=null)WsRiderTextButton.icon(onPressed:c.busy?null:()=>showSavePlace(context,c,from),icon:const Icon(Icons.bookmark_add_outlined),label:const Text('Save pickup')),
           if(to!=null)WsRiderTextButton.icon(onPressed:c.busy?null:()=>showSavePlace(context,c,to),icon:const Icon(Icons.bookmark_add_outlined),label:const Text('Save destination')),
         ]),
+      if(compact&&fares.isNotEmpty&&quoteRouteExpanded)
+        Align(alignment:Alignment.centerRight,child:WsRiderTextButton(onPressed:()=>setState(()=>quoteRouteExpanded=false),child:const Text('Done editing'))),
+      ],
       const SizedBox(height:WsSpace.s400),
       if(loadingFares)...[
         const WsProgressBar(label:'Getting current fares',value:null),
@@ -505,7 +553,10 @@ class _BookingScreenState extends State<BookingScreen>{
         Align(alignment:Alignment.centerRight,child:WsRiderTextButton(onPressed:loadingFares?null:loadFares,child:const Text('Retry fare estimate'))),
       ],
       if(fares.isNotEmpty)...[
-        const WsRiderSectionHeader(eyebrow:'02 / Vehicle',title:'Choose a ride',subtitle:'Prices are server estimates.'),
+        if(!compact||quoteRouteExpanded)
+          const WsRiderSectionHeader(eyebrow:'02 / Vehicle',title:'Choose a ride',subtitle:'Prices are server estimates.')
+        else
+          Text('Compare vehicle options · server estimates',style:WsType.paragraphSmall.copyWith(color:ws.contentSecondary)),
         const SizedBox(height:WsSpace.s200),
         WsStagger(child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:WsStagger.items([
           for(final type in ['standard','xl','premium'])
@@ -590,7 +641,7 @@ class _BookingScreenState extends State<BookingScreen>{
         final sheetMotion=WsMotion.sheet.resolve(context);
         final expansionMotion=WsMotion.expand.resolve(context);
         final safe=MediaQuery.viewPaddingOf(context);
-        final topChrome=safe.top+104;
+        final topChrome=safe.top+155;
         final maxExtent=(1-(topChrome+120)/bounds.maxHeight).clamp(.53,.70).toDouble();
         final middle = .46 < maxExtent ? .46 : maxExtent - .04;
         final targetSnap=.20;
@@ -685,13 +736,14 @@ class _BookingScreenState extends State<BookingScreen>{
           Positioned.fill(child:ValueListenableBuilder<double>(
             valueListenable:phoneSheetExtent,
             builder:(context,extent,_){
-              final visibleSheet=(bounds.maxHeight*extent).clamp(0.0,bounds.maxHeight-topChrome-110).toDouble();
+              final visibleTop=!active&&extent>.38?safe.top+78:topChrome;
+              final visibleSheet=(bounds.maxHeight*extent).clamp(0.0,bounds.maxHeight-visibleTop-110).toDouble();
               final centerHint=exposedRoute.isNotEmpty||phoneMarkers.length>=2?null:from!=null?point(from):to!=null?point(to):null;
               return RideMap(
                 markers:phoneMarkers,route:exposedRoute,simulatedRoute:schematic,tileConfig:configuredTiles,
                 center:centerHint,
-                contentPadding:EdgeInsets.fromLTRB(WsSpace.s400,topChrome,WsSpace.s400,visibleSheet+WsSpace.s200),
-                controlsPadding:EdgeInsets.fromLTRB(WsSpace.s300,topChrome,WsSpace.s300,visibleSheet+WsSpace.s200),
+                contentPadding:EdgeInsets.fromLTRB(WsSpace.s400,visibleTop,WsSpace.s400,visibleSheet+WsSpace.s200),
+                controlsPadding:EdgeInsets.fromLTRB(WsSpace.s300,visibleTop,WsSpace.s300,visibleSheet+WsSpace.s200),
                 focusPoint:active?point(current.pickup):null,focusId:active?'rider-request-${current.id}':null,focusZoom:active?15.0:null,
                 onTap:active||servicesOpen?null:setMapPin,
                 interactive:!servicesOpen,
@@ -742,8 +794,25 @@ class _BookingScreenState extends State<BookingScreen>{
                           child:Column(mainAxisSize:MainAxisSize.min,children:[
                             const WsRideEdgeLine(key:ValueKey('idle-new-ride-line')),
                             const SizedBox(height:WsSpace.s200),
-                            WsButton(label:'New ride',kind:WsButtonKind.primary,fullWidth:true,leadingIcon:Icons.route_rounded,trailingIcon:Icons.keyboard_arrow_up_rounded,
+                            Row(children:[
+                              Expanded(child:Text('Your city, your way',maxLines:1,overflow:TextOverflow.ellipsis,
+                                style:WsType.headingSmall.copyWith(color:ws.contentPrimary,fontWeight:FontWeight.w800))),
+                              const SizedBox(width:8),
+                              if(configuredTiles==null)const WsBadge(label:'LOCAL DEMO',tone:WsTone.neutral),
+                            ]),
+                            const SizedBox(height:WsSpace.s200),
+                            WsButton(label:'New ride',kind:WsButtonKind.accent,fullWidth:true,leadingIcon:Icons.route_rounded,trailingIcon:Icons.keyboard_arrow_up_rounded,
                               onPressed:(){setState(()=>bookingStarted=true);unawaited(snapPhone(middle));}),
+                            if(bounds.maxHeight>=760)...[
+                              const SizedBox(height:6),
+                              Row(children:[
+                                Expanded(child:WsRiderTextButton.icon(
+                                  onPressed:()=>selectService('send'),icon:const Icon(Icons.local_shipping_outlined),label:const Text('Send parcel'))),
+                                const SizedBox(width:6),
+                                Expanded(child:WsRiderTextButton.icon(
+                                  onPressed:()=>selectService('food'),icon:const Icon(Icons.restaurant_menu),label:const Text('Food & market'))),
+                              ]),
+                            ],
                           ]),
                         )
                         else if(compact)WsSwitcher(switchKey:bookingStarted?'resume':'new',kind:WsSwitchKind.axisY,child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,mainAxisSize:MainAxisSize.min,children:[
@@ -754,7 +823,7 @@ class _BookingScreenState extends State<BookingScreen>{
                             ])),
                             WsRiderIconButton(tooltip:'Expand ride controls',icon:const Icon(Icons.keyboard_arrow_up_rounded),onPressed:(){setState(()=>bookingStarted=true);unawaited(snapPhone(middle));}),
                           ]),
-                          if(!visibleFare)WsButton(label:bookingStarted?'Continue booking':'New ride',kind:WsButtonKind.primary,fullWidth:true,leadingIcon:Icons.route_rounded,
+                          if(!visibleFare)WsButton(label:bookingStarted?'Continue booking':'New ride',kind:WsButtonKind.accent,fullWidth:true,leadingIcon:Icons.route_rounded,
                             onPressed:(){setState(()=>bookingStarted=true);unawaited(snapPhone(middle));}),
                         ]))
                         else...[
@@ -772,9 +841,13 @@ class _BookingScreenState extends State<BookingScreen>{
                           decoration:BoxDecoration(color:ws.backgroundTertiary,border:Border(top:BorderSide(color:ws.borderOpaque))),
                           padding:EdgeInsets.fromLTRB(WsSpace.s400,WsSpace.s200,WsSpace.s400,bottomInset+WsSpace.s200),
                           child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,mainAxisSize:MainAxisSize.min,children:[
-                            WsNumberTicker('Estimated fare · ${money(fare.fareCents,fare.currency)}',style:WsType.labelMedium.copyWith(color:ws.contentAccent,fontWeight:FontWeight.w700),liveRegion:true),
+                            Row(children:[
+                              Expanded(child:Text('Estimated fare',style:WsType.labelMedium.copyWith(color:ws.contentSecondary))),
+                              const SizedBox(width:8),
+                              WsNumberTicker(money(fare.fareCents,fare.currency),style:WsType.headingSmall.copyWith(color:ws.contentAccent,fontWeight:FontWeight.w800),liveRegion:true),
+                            ]),
                             const SizedBox(height:WsSpace.s100),
-                            WsButton(kind:WsButtonKind.primary,label:'Request ${typeTitle(selected)}',fullWidth:true,onPressed:c.busy?null:confirmRide),
+                            WsButton(kind:WsButtonKind.accent,label:'Request ${typeTitle(selected)}',fullWidth:true,onPressed:c.busy?null:confirmRide),
                           ]),
                         ):const SizedBox.shrink(),
                       ),
@@ -790,21 +863,47 @@ class _BookingScreenState extends State<BookingScreen>{
             child:Column(mainAxisSize:MainAxisSize.min,children:[
               WsRideMapGlass(
                 padding:const EdgeInsets.symmetric(horizontal:WsSpace.s200,vertical:WsSpace.s100),
-                child:Row(children:[
-                  WsRiderIconButton(tooltip:'Open account',icon:const Icon(Icons.person_outline),onPressed:()=>selectService('account')),
-                  const SizedBox(width:WsSpace.s100),
-                  Expanded(child:active?WsSwitcher(switchKey:current.status,kind:WsSwitchKind.fadeThrough,child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[
+                child:Column(mainAxisSize:MainAxisSize.min,children:[
+                  Padding(
+                    padding:const EdgeInsets.fromLTRB(8,4,2,6),
+                    child:Row(children:[
+                      Container(width:36,height:36,decoration:BoxDecoration(color:ws.accent,borderRadius:BorderRadius.circular(12)),
+                        child:Icon(Icons.route_rounded,size:22,color:ws.contentOnAccent)),
+                      const SizedBox(width:10),
+                      Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                        Text('WALL STREET',style:WsType.labelSmall.copyWith(color:ws.contentSecondary,letterSpacing:1.6,fontWeight:FontWeight.w700)),
+                        Text('Rides',style:WsType.headingSmall.copyWith(color:ws.contentPrimary,fontWeight:FontWeight.w800)),
+                      ])),
+                      if(widget.onToggleTheme!=null)
+                        WsRiderIconButton(
+                          tooltip:Theme.of(context).brightness==Brightness.light?'Switch to night theme':'Switch to day theme',
+                          icon:Icon(Theme.of(context).brightness==Brightness.light?Icons.dark_mode_outlined:Icons.light_mode_outlined),
+                          onPressed:widget.onToggleTheme),
+                      WsRiderIconButton(tooltip:'Open account',icon:const Icon(Icons.person_outline),onPressed:()=>selectService('account')),
+                      WsRiderIconButton(
+                        tooltip:servicesOpen?'Close services':'Open services, $serviceCount unread notifications',
+                        icon:WsRiderBadge(label:Text(serviceCount>99?'99+':'$serviceCount'),isLabelVisible:serviceCount>0,child:Icon(servicesOpen?Icons.close_rounded:Icons.apps_rounded)),
+                        onPressed:toggleServices,
+                      ),
+                    ]),
+                  ),
+                  ValueListenableBuilder<double>(
+                    valueListenable:phoneSheetExtent,
+                    builder:(context,extent,_) {
+                      if(!active&&extent>.38)return const SizedBox.shrink();
+                      return Column(mainAxisSize:MainAxisSize.min,children:[
+                        Container(height:1,color:ws.borderOpaque),
+                        Padding(
+                          padding:const EdgeInsets.symmetric(horizontal:8,vertical:2),
+                          child:active?WsSwitcher(switchKey:current.status,kind:WsSwitchKind.fadeThrough,child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[
                     Text(current.status=='requested'?'NEW RIDE':'YOUR RIDE',style:WsType.labelSmall.copyWith(color:ws.contentAccent,fontWeight:FontWeight.w700)),
                     Text(statusTitle(current.status),maxLines:2,overflow:TextOverflow.ellipsis,style:WsType.headingSmall.copyWith(color:ws.contentPrimary,fontWeight:FontWeight.w800)),
                   ])):Column(mainAxisSize:MainAxisSize.min,children:[
                     WsRideMapSearchAction(icon:Icons.radio_button_checked,label:from?.address??'Pickup location',onPressed:()=>openPhonePlace(true)),
                     WsRideMapSearchAction(icon:Icons.search_rounded,label:to?.address??'Where to?',primary:true,onPressed:()=>openPhonePlace(false)),
                   ])),
-                  const SizedBox(width:WsSpace.s100),
-                  WsRiderIconButton(
-                    tooltip:servicesOpen?'Close services':'Open services, $serviceCount unread notifications',
-                    icon:WsRiderBadge(label:Text(serviceCount>99?'99+':'$serviceCount'),isLabelVisible:serviceCount>0,child:Icon(servicesOpen?Icons.close_rounded:Icons.apps_rounded)),
-                    onPressed:toggleServices,
+                      ]);
+                    },
                   ),
                 ]),
               ),

@@ -157,6 +157,22 @@ class _SchematicPainter extends CustomPainter {
     );
   }
 
+  void _districtLabel(Canvas canvas, Size size, String label, Offset normalized) {
+    // Abstract labels orient the decorative map only; no real geography.
+    final painter = TextPainter(
+      text: TextSpan(text: label, style: TextStyle(
+        fontSize: (size.width / 45).clamp(8.0, 11.0).toDouble(),
+        letterSpacing: 1.25, fontWeight: FontWeight.w600,
+        fontFamily: 'packages/wall_street_design/Inter',
+        color: Color.lerp(c.mapStreetMajor, c.contentSecondary, .72),
+      )),
+      textDirection: TextDirection.ltr,
+      maxLines: 1,
+    )..layout();
+    painter.paint(canvas, Offset(size.width * normalized.dx - painter.width / 2,
+        size.height * normalized.dy - painter.height / 2));
+  }
+
   @override
   void paint(Canvas canvas, Size s) {
     if (s.width <= 0 ||
@@ -287,6 +303,12 @@ class _SchematicPainter extends CustomPainter {
         ..strokeWidth = 4
         ..strokeCap = StrokeCap.round,
     );
+    // These are generic decorative districts, not navigational labels.
+    if (s.width >= 320 && s.height >= 380) {
+      _districtLabel(canvas, s, 'PARK DISTRICT', const Offset(.67, .34));
+      _districtLabel(canvas, s, 'CITY CENTER', const Offset(.44, .48));
+      _districtLabel(canvas, s, 'WATERFRONT', const Offset(.73, .64));
+    }
   }
 
   @override

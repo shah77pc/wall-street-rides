@@ -45,7 +45,7 @@ class WsRideMapSearchAction extends StatelessWidget {
         borderRadius:BorderRadius.circular(WsRadius.r200),
         onTap:onPressed,
         child:ConstrainedBox(
-          constraints:const BoxConstraints(minHeight:40),
+          constraints:const BoxConstraints(minHeight:44),
           child:Row(children:[
             Icon(icon,size:primary?20:15,color:primary?ws.contentAccent:ws.contentSecondary),
             const SizedBox(width:WsSpace.s200),
@@ -95,17 +95,22 @@ class WsRideServiceLauncher extends StatelessWidget{
       padding:const EdgeInsets.all(WsSpace.s300),
       child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[
         Text(title,style:WsType.headingSmall.copyWith(color:ws.contentPrimary,fontWeight:FontWeight.w800)),
-        const SizedBox(height:WsSpace.s200),
+        Text('Move, deliver, and manage your day',style:WsType.paragraphSmall.copyWith(color:ws.contentSecondary)),
+        const SizedBox(height:WsSpace.s300),
         LayoutBuilder(builder:(context,bounds){
           final tileWidth=(bounds.maxWidth-WsSpace.s200)/2;
           return Wrap(spacing:WsSpace.s200,runSpacing:WsSpace.s200,children:[
             for(final action in actions)SizedBox(width:tileWidth,child:Semantics(button:true,label:action.label,
               child:Material(color:ws.backgroundTertiary,borderRadius:BorderRadius.circular(WsRadius.r300),
                 child:InkWell(borderRadius:BorderRadius.circular(WsRadius.r300),onTap:action.onPressed,
-                  child:ConstrainedBox(constraints:const BoxConstraints(minHeight:52),child:Padding(
+                  child:ConstrainedBox(constraints:const BoxConstraints(minHeight:58),child:Padding(
                     padding:const EdgeInsets.all(WsSpace.s200),
                     child:Row(children:[
-                      Icon(action.icon,color:ws.contentAccent,size:20),
+                      Container(
+                        width:34,height:34,
+                        decoration:BoxDecoration(color:ws.accent.withValues(alpha:.12),borderRadius:BorderRadius.circular(11)),
+                        child:Icon(action.icon,color:ws.contentAccent,size:20),
+                      ),
                       const SizedBox(width:WsSpace.s200),
                       Expanded(child:Text(action.label,maxLines:2,style:WsType.labelMedium.copyWith(color:ws.contentPrimary))),
                     ]),
